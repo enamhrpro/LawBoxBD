@@ -10,10 +10,11 @@ import {
 
 // ─── INITIAL DATA ────────────────────────────────────────────────────────────
 const INITIAL_USERS = [
-  { id: 1, name: 'Adv. Rahim Uddin', email: 'admin@lawbox.bd', password: 'admin123', role: 'admin', active: true, barId: 'BAR-2018-001' },
-  { id: 2, name: 'Adv. Priya Sen', email: 'advocate@lawbox.bd', password: 'adv123', role: 'advocate', active: true, barId: 'BAR-2019-042' },
-  { id: 3, name: 'Karim Hassan', email: 'clerk@lawbox.bd', password: 'clerk123', role: 'clerk', active: true, barId: null },
-  { id: 4, name: 'Sara Ahmed', email: 'client@lawbox.bd', password: 'client123', role: 'client', active: true, barId: null },
+  { id: 0, name: 'LawBox Master', email: 'master@lawbox.io', password: 'Master@2024!', role: 'masteradmin', active: true, barId: null, chamber: null },
+  { id: 1, name: 'Adv. Rahim Uddin', email: 'admin@lawbox.bd', password: 'admin123', role: 'admin', active: true, barId: 'BAR-2018-001', chamber: 'default' },
+  { id: 2, name: 'Adv. Priya Sen', email: 'advocate@lawbox.bd', password: 'adv123', role: 'advocate', active: true, barId: 'BAR-2019-042', chamber: 'default' },
+  { id: 3, name: 'Karim Hassan', email: 'clerk@lawbox.bd', password: 'clerk123', role: 'clerk', active: true, barId: null, chamber: 'default' },
+  { id: 4, name: 'Sara Ahmed', email: 'client@lawbox.bd', password: 'client123', role: 'client', active: true, barId: null, chamber: 'default' },
 ];
 
 const INITIAL_CASES = [
@@ -171,6 +172,7 @@ function StatusBadge({ status }) {
     paid: { bg: 'rgba(76,175,125,0.15)', color: '#4caf7d' },
     partial: { bg: 'rgba(201,168,76,0.15)', color: '#c9a84c' },
     unpaid: { bg: 'rgba(224,82,82,0.15)', color: '#e05252' },
+    masteradmin: { bg: 'rgba(201,68,76,0.25)', color: '#e05252' },
     admin: { bg: 'rgba(201,168,76,0.2)', color: '#c9a84c' },
     advocate: { bg: 'rgba(74,158,218,0.15)', color: '#4a9eda' },
     clerk: { bg: 'rgba(150,100,200,0.15)', color: '#9664c8' },
@@ -374,7 +376,7 @@ function LoginPage({ onLogin }) {
       if (status === 'suspended') { setErr('⛔ Your chamber subscription is suspended. Please contact support.'); return; }
       if (status === 'expired') { setErr('⏰ Your subscription has expired. Please renew to continue.'); return; }
     }
-    onLogin(u);
+    onLogin({ ...u, _loginTime: Date.now() });
   };
 
   return (
@@ -477,18 +479,25 @@ function LoginPage({ onLogin }) {
 
 // ─── SIDEBAR ──────────────────────────────────────────────────────────────────
 const NAV = [
-  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, roles: ['admin', 'advocate', 'clerk', 'client'] },
-  { id: 'cases', label: 'Cases', icon: FolderOpen, roles: ['admin', 'advocate', 'clerk', 'client'] },
-  { id: 'calendar', label: 'Calendar', icon: Calendar, roles: ['admin', 'advocate', 'clerk'] },
-  { id: 'causelist', label: 'Cause List', icon: List, roles: ['admin', 'advocate', 'clerk', 'client'] },
-  { id: 'documents', label: 'Documents', icon: FileText, roles: ['admin', 'advocate', 'clerk'] },
-  { id: 'docgen', label: 'Doc Generator', icon: FilePlus, roles: ['admin', 'advocate'] },
-  { id: 'ai', label: 'AI Assistant', icon: Bot, roles: ['admin', 'advocate', 'clerk'] },
-  { id: 'research', label: 'Legal Research', icon: BookOpen, roles: ['admin', 'advocate', 'clerk'] },
-  { id: 'billing', label: 'Billing', icon: CreditCard, roles: ['admin', 'advocate'] },
-  { id: 'clientbilling', label: 'My Bills', icon: CreditCard, roles: ['client'] },
-  { id: 'chambers', label: 'Chambers', icon: Building, roles: ['admin'] },
-  { id: 'admin', label: 'Admin Panel', icon: Settings, roles: ['admin'] },
+  // Master Admin only
+  { id: 'masterdashboard', label: 'Master Dashboard', icon: Shield, roles: ['masteradmin'] },
+  { id: 'masterusers',     label: 'All Users',         icon: Users,  roles: ['masteradmin'] },
+  { id: 'masterchambers',  label: 'All Chambers',      icon: Building, roles: ['masteradmin'] },
+  { id: 'masterfinance',   label: 'Revenue',           icon: DollarSign, roles: ['masteradmin'] },
+  { id: 'mastersettings',  label: 'Platform Settings', icon: Settings, roles: ['masteradmin'] },
+  // Chamber Admin & below
+  { id: 'dashboard',    label: 'Dashboard',      icon: LayoutDashboard, roles: ['admin', 'advocate', 'clerk', 'client'] },
+  { id: 'cases',        label: 'Cases',          icon: FolderOpen,      roles: ['admin', 'advocate', 'clerk', 'client'] },
+  { id: 'calendar',     label: 'Calendar',       icon: Calendar,        roles: ['admin', 'advocate', 'clerk'] },
+  { id: 'causelist',    label: 'Cause List',     icon: List,            roles: ['admin', 'advocate', 'clerk', 'client'] },
+  { id: 'documents',    label: 'Documents',      icon: FileText,        roles: ['admin', 'advocate', 'clerk'] },
+  { id: 'docgen',       label: 'Doc Generator',  icon: FilePlus,        roles: ['admin', 'advocate'] },
+  { id: 'ai',           label: 'AI Assistant',   icon: Bot,             roles: ['admin', 'advocate', 'clerk'] },
+  { id: 'research',     label: 'Legal Research', icon: BookOpen,        roles: ['admin', 'advocate', 'clerk'] },
+  { id: 'billing',      label: 'Billing',        icon: CreditCard,      roles: ['admin', 'advocate'] },
+  { id: 'clientbilling',label: 'My Bills',       icon: CreditCard,      roles: ['client'] },
+  { id: 'chambers',     label: 'My Chamber',     icon: Building,        roles: ['admin'] },
+  { id: 'admin',        label: 'Admin Panel',    icon: Settings,        roles: ['admin'] },
 ];
 
 function Sidebar({ active, onNav, user, onLogout, collapsed, onToggle }) {
@@ -559,7 +568,7 @@ function Topbar({ title, user }) {
 // ─── APP SHELL ────────────────────────────────────────────────────────────────
 function App() {
   const [user, setUser] = useLocalState('lb_session', null);
-  const [page, setPage] = useState('dashboard');
+  const [page, setPage] = useState(user?.role === 'masteradmin' ? 'masterdashboard' : 'dashboard');
   const [collapsed, setCollapsed] = useState(false);
 
   // Initialize data stores
@@ -573,9 +582,9 @@ function App() {
 
   if (!user) return <LoginPage onLogin={setUser} />;
 
-  const titles = { dashboard: 'Dashboard', cases: 'Case Management', calendar: 'Calendar & Hearings', causelist: 'Cause List', documents: 'Documents', docgen: 'Document Generator', ai: 'AI Legal Assistant', research: 'Legal Research', billing: 'Billing', admin: 'Admin Panel', clientbilling: 'My Bills', chambers: 'Chambers' };
+  const titles = { masterdashboard: 'Master Dashboard', masterusers: 'All Users', masterchambers: 'All Chambers', masterfinance: 'Revenue & Finance', mastersettings: 'Platform Settings', dashboard: 'Dashboard', cases: 'Case Management', calendar: 'Calendar & Hearings', causelist: 'Cause List', documents: 'Documents', docgen: 'Document Generator', ai: 'AI Legal Assistant', research: 'Legal Research', billing: 'Billing', admin: 'Admin Panel', clientbilling: 'My Bills', chambers: 'My Chamber' };
 
-  const pages = { dashboard: Dashboard, cases: Cases, calendar: CalendarModule, causelist: CauseList, documents: Documents, docgen: DocGenerator, ai: AIAssistant, research: LegalResearch, billing: Billing, admin: AdminPanel, clientbilling: ClientBilling, chambers: ChambersModule };
+  const pages = { masterdashboard: MasterDashboard, masterusers: MasterUsers, masterchambers: MasterChambers, masterfinance: MasterFinance, mastersettings: MasterSettings, dashboard: Dashboard, cases: Cases, calendar: CalendarModule, causelist: CauseList, documents: Documents, docgen: DocGenerator, ai: AIAssistant, research: LegalResearch, billing: Billing, admin: AdminPanel, clientbilling: ClientBilling, chambers: ChambersModule };
   const PageComp = pages[page] || Dashboard;
 
   return (
@@ -694,6 +703,10 @@ function Dashboard({ user }) {
 // ─── CASES ────────────────────────────────────────────────────────────────────
 function Cases({ user }) {
   const [cases, setCases] = useLocalState('lb_cases', INITIAL_CASES);
+  const allCases = cases;
+  const myCases = user.role === 'admin' || user.role === 'advocate' || user.role === 'clerk' || user.role === 'client'
+    ? cases.filter(c => !c.chamber || c.chamber === (user.chamber || 'default'))
+    : cases;
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState('all');
   const [filterType, setFilterType] = useState('all');
@@ -2289,6 +2302,526 @@ function ChambersModule({ user }) {
           </div>
         </Modal>
       )}
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// MASTER ADMIN COMPONENTS
+// ═══════════════════════════════════════════════════════════════════════════════
+
+// ─── MASTER DASHBOARD ─────────────────────────────────────────────────────────
+function MasterDashboard({ user }) {
+  const allUsers    = getStorage('lb_users', INITIAL_USERS).filter(u => u.role !== 'masteradmin');
+  const chambers    = getStorage('lb_chambers', [{ id: 'default', name: 'LawBox Legal Associates', slug: 'default', plan: 'pro', paidUntil: '2025-12-31' }]);
+  const allCases    = getStorage('lb_cases', INITIAL_CASES);
+  const allInvoices = getStorage('lb_invoices', INITIAL_INVOICES);
+
+  const totalRevenue  = chambers.reduce((s, c) => {
+    const plan = getPlanLimits(c.plan);
+    const price = parseInt((plan.price || '0').replace(/[^0-9]/g, '')) || 0;
+    return s + price;
+  }, 0);
+
+  const activeChm   = chambers.filter(c => getChamberStatus(c) === 'active').length;
+  const expiredChm  = chambers.filter(c => getChamberStatus(c) === 'expired').length;
+  const suspendedChm= chambers.filter(c => c.suspended).length;
+
+  const statColors = { active: 'var(--success)', expired: 'var(--danger)', suspended: 'var(--text-dim)' };
+
+  return (
+    <div>
+      {/* Master Admin Banner */}
+      <div style={{ marginBottom: 20, padding: '12px 16px', background: 'rgba(224,82,82,0.08)', border: '1px solid rgba(224,82,82,0.25)', borderRadius: 8, display: 'flex', alignItems: 'center', gap: 10 }}>
+        <Shield size={16} style={{ color: '#e05252', flexShrink: 0 }} />
+        <div>
+          <span style={{ fontSize: 13, fontWeight: 600, color: '#e05252' }}>MASTER ADMIN MODE</span>
+          <span style={{ fontSize: 12, color: 'var(--text-muted)', marginLeft: 10 }}>You have full access to all chambers and data. Chamber admins cannot see this view.</span>
+        </div>
+      </div>
+
+      {/* Stats */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 14, marginBottom: 20 }}>
+        <StatCard icon={Building}  label="Total Chambers"  value={chambers.length}  sub={`${activeChm} active`}       color="var(--gold)" />
+        <StatCard icon={Users}     label="Total Users"     value={allUsers.length}  sub="across all chambers"          color="var(--info)" />
+        <StatCard icon={FolderOpen}label="Total Cases"     value={allCases.length}  sub="all chambers combined"        color="var(--success)" />
+        <StatCard icon={DollarSign}label="Monthly Revenue" value={`৳${totalRevenue.toLocaleString()}`} sub="active subscriptions" color="#9664c8" />
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: '1.5fr 1fr', gap: 16, marginBottom: 16 }}>
+        {/* Chambers overview */}
+        <div style={S.card}>
+          <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--gold-light)', marginBottom: 12 }}>Chambers Overview</div>
+          <table style={S.table}>
+            <thead><tr>
+              <th style={S.th}>Chamber</th>
+              <th style={S.th}>Plan</th>
+              <th style={S.th}>Users</th>
+              <th style={S.th}>Cases</th>
+              <th style={S.th}>Status</th>
+            </tr></thead>
+            <tbody>{chambers.map(ch => {
+              const chUsers = allUsers.filter(u => u.chamber === ch.id || (ch.id === 'default' && (!u.chamber || u.chamber === 'default')));
+              const chCases = allCases.filter(c => !c.chamber || c.chamber === ch.id || (ch.id === 'default' && !c.chamber));
+              const status  = getChamberStatus(ch);
+              const limits  = getPlanLimits(ch.plan);
+              return (
+                <tr key={ch.id}>
+                  <td style={S.td}><div style={{ fontWeight: 500, fontSize: 13 }}>{ch.name}</div></td>
+                  <td style={S.td}><span style={{ ...S.badge, background: 'rgba(201,168,76,0.12)', color: 'var(--gold-dim)', fontSize: 10 }}>{limits.label}</span></td>
+                  <td style={{ ...S.td, textAlign: 'center' }}>{chUsers.length}</td>
+                  <td style={{ ...S.td, textAlign: 'center' }}>{chCases.length}</td>
+                  <td style={S.td}><span style={{ ...S.badge, background: `${statColors[status] || 'var(--text-dim)'}18`, color: statColors[status] || 'var(--text-dim)', textTransform: 'capitalize', fontSize: 10 }}>{status}</span></td>
+                </tr>
+              );
+            })}</tbody>
+          </table>
+        </div>
+
+        {/* Subscription health */}
+        <div style={S.card}>
+          <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--gold-light)', marginBottom: 12 }}>Subscription Health</div>
+          {[
+            { label: 'Active', count: activeChm,   color: 'var(--success)', icon: '✅' },
+            { label: 'Expiring Soon', count: chambers.filter(c => getChamberStatus(c) === 'expiring').length, color: 'var(--gold)', icon: '⚠️' },
+            { label: 'Expired', count: expiredChm,  color: 'var(--danger)',  icon: '❌' },
+            { label: 'Suspended', count: suspendedChm, color: 'var(--text-dim)', icon: '⛔' },
+          ].map(r => (
+            <div key={r.label} style={{ ...S.flexBetween, padding: '10px 12px', background: 'var(--navy)', borderRadius: 6, marginBottom: 8 }}>
+              <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>{r.icon} {r.label}</span>
+              <span style={{ fontSize: 16, fontWeight: 700, color: r.color }}>{r.count}</span>
+            </div>
+          ))}
+          <div style={{ marginTop: 8, padding: '8px 12px', background: 'rgba(201,168,76,0.06)', borderRadius: 6, border: '1px solid var(--border)' }}>
+            <div style={{ fontSize: 11, color: 'var(--text-dim)' }}>Total Chambers</div>
+            <div style={{ fontSize: 18, fontWeight: 700, color: 'var(--gold)' }}>{chambers.length}</div>
+          </div>
+        </div>
+      </div>
+
+      {/* Recent registrations */}
+      <div style={S.card}>
+        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--gold-light)', marginBottom: 12 }}>Recently Registered Users (All Chambers)</div>
+        <table style={S.table}>
+          <thead><tr>
+            <th style={S.th}>Name</th><th style={S.th}>Email</th><th style={S.th}>Role</th><th style={S.th}>Chamber</th><th style={S.th}>Status</th>
+          </tr></thead>
+          <tbody>{allUsers.slice(-8).reverse().map(u => {
+            const ch = chambers.find(c => c.id === u.chamber || (u.chamber === 'default' && c.id === 'default'));
+            return (
+              <tr key={u.id}>
+                <td style={S.td}>{u.name}</td>
+                <td style={{ ...S.td, fontSize: 12, color: 'var(--text-muted)' }}>{u.email}</td>
+                <td style={S.td}><StatusBadge status={u.role} /></td>
+                <td style={{ ...S.td, fontSize: 12, color: 'var(--gold-dim)' }}>{ch?.name || u.chamber || '—'}</td>
+                <td style={S.td}><span style={{ ...S.badge, background: u.active ? 'rgba(76,175,125,0.12)' : 'rgba(224,82,82,0.12)', color: u.active ? 'var(--success)' : 'var(--danger)' }}>{u.active ? 'Active' : 'Disabled'}</span></td>
+              </tr>
+            );
+          })}</tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+// ─── MASTER USERS ──────────────────────────────────────────────────────────────
+function MasterUsers({ user }) {
+  const [allUsers, setAllUsers] = useLocalState('lb_users', INITIAL_USERS);
+  const chambers = getStorage('lb_chambers', [{ id: 'default', name: 'LawBox Legal Associates' }]);
+  const [search, setSearch] = useState('');
+  const [filterRole, setFilterRole] = useState('all');
+  const [filterChamber, setFilterChamber] = useState('all');
+  const [showAdd, setShowAdd] = useState(false);
+  const [form, setForm] = useState({ name: '', email: '', password: '', role: 'admin', chamber: 'default', barId: '', active: true });
+
+  const nonMaster = allUsers.filter(u => u.role !== 'masteradmin');
+  const filtered = nonMaster.filter(u => {
+    if (filterRole !== 'all' && u.role !== filterRole) return false;
+    if (filterChamber !== 'all' && u.chamber !== filterChamber) return false;
+    if (search) { const q = search.toLowerCase(); return u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q); }
+    return true;
+  });
+
+  const toggle = (id) => setAllUsers(p => p.map(u => u.id === id ? { ...u, active: !u.active } : u));
+  const del = (id) => { if (window.confirm('Delete this user?')) setAllUsers(p => p.filter(u => u.id !== id)); };
+
+  const add = () => {
+    if (!form.name || !form.email || !form.password) return;
+    setAllUsers(p => [...p, { ...form, id: Date.now(), securityAnswer: 'lawbox' }]);
+    setShowAdd(false);
+    setForm({ name: '', email: '', password: '', role: 'admin', chamber: 'default', barId: '', active: true });
+  };
+
+  return (
+    <div>
+      <div style={{ ...S.flexBetween, marginBottom: 16 }}>
+        <div style={{ display: 'flex', gap: 8, flex: 1 }}>
+          <div style={{ position: 'relative', flex: 1, maxWidth: 260 }}>
+            <Search size={14} style={{ position: 'absolute', left: 10, top: 9, color: 'var(--text-dim)' }} />
+            <input style={{ ...S.input, paddingLeft: 32 }} placeholder="Search users..." value={search} onChange={e => setSearch(e.target.value)} />
+          </div>
+          <select style={{ ...S.input, width: 'auto' }} value={filterRole} onChange={e => setFilterRole(e.target.value)}>
+            <option value="all">All Roles</option>
+            {['admin','advocate','clerk','client'].map(r => <option key={r} value={r}>{r}</option>)}
+          </select>
+          <select style={{ ...S.input, width: 'auto' }} value={filterChamber} onChange={e => setFilterChamber(e.target.value)}>
+            <option value="all">All Chambers</option>
+            {chambers.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+        </div>
+        <button onClick={() => setShowAdd(true)} style={{ ...S.btn, ...S.btnPrimary }}><Plus size={14} /> Add User</button>
+      </div>
+
+      <div style={S.card}>
+        <div style={{ fontSize: 12, color: 'var(--text-dim)', marginBottom: 10 }}>Showing {filtered.length} of {nonMaster.length} users across {chambers.length} chambers</div>
+        <table style={S.table}>
+          <thead><tr>
+            <th style={S.th}>Name</th>
+            <th style={S.th}>Email</th>
+            <th style={S.th}>Role</th>
+            <th style={S.th}>Chamber</th>
+            <th style={S.th}>Bar ID</th>
+            <th style={S.th}>Status</th>
+            <th style={S.th}>Actions</th>
+          </tr></thead>
+          <tbody>{filtered.map(u => {
+            const ch = chambers.find(c => c.id === u.chamber || ((!u.chamber || u.chamber === 'default') && c.id === 'default'));
+            return (
+              <tr key={u.id}>
+                <td style={{ ...S.td, fontWeight: 500 }}>{u.name}</td>
+                <td style={{ ...S.td, fontSize: 12, color: 'var(--text-muted)' }}>{u.email}</td>
+                <td style={S.td}><StatusBadge status={u.role} /></td>
+                <td style={{ ...S.td, fontSize: 12 }}>
+                  <span style={{ ...S.badge, background: 'rgba(201,168,76,0.08)', color: 'var(--gold-dim)', fontSize: 10 }}>🏛 {ch?.name || '—'}</span>
+                </td>
+                <td style={{ ...S.td, fontFamily: 'var(--mono)', fontSize: 11 }}>{u.barId || '—'}</td>
+                <td style={S.td}><span style={{ ...S.badge, background: u.active ? 'rgba(76,175,125,0.12)' : 'rgba(224,82,82,0.12)', color: u.active ? 'var(--success)' : 'var(--danger)' }}>{u.active ? 'Active' : 'Disabled'}</span></td>
+                <td style={S.td}>
+                  <div style={{ display: 'flex', gap: 4 }}>
+                    <button onClick={() => toggle(u.id)} style={{ ...S.btn, ...S.btnSecondary, fontSize: 11, padding: '3px 8px' }}>{u.active ? 'Disable' : 'Enable'}</button>
+                    <button onClick={() => del(u.id)} style={{ ...S.btnGhost, color: 'var(--danger)' }}><Trash2 size={13} /></button>
+                  </div>
+                </td>
+              </tr>
+            );
+          })}</tbody>
+        </table>
+        {filtered.length === 0 && <div style={{ textAlign: 'center', padding: 32, color: 'var(--text-dim)' }}>No users found</div>}
+      </div>
+
+      {showAdd && (
+        <Modal title="Add User (Master)" onClose={() => setShowAdd(false)}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div style={S.formGroup}><label style={S.label}>Full Name *</label><input style={S.input} value={form.name} onChange={e => setForm(p => ({ ...p, name: e.target.value }))} /></div>
+            <div style={S.formGroup}><label style={S.label}>Email *</label><input style={S.input} type="email" value={form.email} onChange={e => setForm(p => ({ ...p, email: e.target.value }))} /></div>
+            <div style={S.formGroup}><label style={S.label}>Password *</label><input style={S.input} type="password" value={form.password} onChange={e => setForm(p => ({ ...p, password: e.target.value }))} /></div>
+            <div style={S.grid2}>
+              <div style={S.formGroup}><label style={S.label}>Role</label>
+                <select style={S.input} value={form.role} onChange={e => setForm(p => ({ ...p, role: e.target.value }))}>
+                  {['admin','advocate','clerk','client'].map(r => <option key={r}>{r}</option>)}
+                </select>
+              </div>
+              <div style={S.formGroup}><label style={S.label}>Chamber</label>
+                <select style={S.input} value={form.chamber} onChange={e => setForm(p => ({ ...p, chamber: e.target.value }))}>
+                  {getStorage('lb_chambers', [{ id: 'default', name: 'LawBox Legal Associates' }]).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+              </div>
+            </div>
+            <div style={S.formGroup}><label style={S.label}>Bar Council ID</label><input style={S.input} value={form.barId} onChange={e => setForm(p => ({ ...p, barId: e.target.value }))} /></div>
+            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+              <button onClick={() => setShowAdd(false)} style={{ ...S.btn, ...S.btnSecondary }}>Cancel</button>
+              <button onClick={add} style={{ ...S.btn, ...S.btnPrimary }}>Add User</button>
+            </div>
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+// ─── MASTER CHAMBERS ──────────────────────────────────────────────────────────
+function MasterChambers({ user }) {
+  const [chambers, setChambers] = useLocalState('lb_chambers', [{ id: 'default', name: 'LawBox Legal Associates', slug: 'default', plan: 'pro', paidUntil: '2025-12-31', suspended: false }]);
+  const allUsers = getStorage('lb_users', INITIAL_USERS).filter(u => u.role !== 'masteradmin');
+  const allCases = getStorage('lb_cases', INITIAL_CASES);
+  const [selected, setSelected] = useState(null);
+  const PLAN_COLORS = { starter: 'var(--info)', pro: 'var(--gold)', enterprise: '#9664c8' };
+
+  const updateChamber = (id, patch) => setChambers(p => p.map(c => c.id === id ? { ...c, ...patch } : c));
+
+  const renew = (id, months) => {
+    const ch = chambers.find(c => c.id === id);
+    const base = ch.paidUntil && new Date(ch.paidUntil) > new Date() ? new Date(ch.paidUntil) : new Date();
+    base.setMonth(base.getMonth() + months);
+    updateChamber(id, { paidUntil: base.toISOString().split('T')[0], suspended: false });
+  };
+
+  if (selected) {
+    const ch = chambers.find(c => c.id === selected);
+    if (!ch) { setSelected(null); return null; }
+    const chUsers = allUsers.filter(u => u.chamber === ch.id || (ch.id === 'default' && (!u.chamber || u.chamber === 'default')));
+    const chCases = allCases.filter(c => !c.chamber || c.chamber === ch.id || (ch.id === 'default' && !c.chamber));
+    const limits  = getPlanLimits(ch.plan);
+    const status  = getChamberStatus(ch);
+    const daysLeft = ch.paidUntil ? Math.ceil((new Date(ch.paidUntil) - new Date()) / 86400000) : null;
+
+    return (
+      <div>
+        <button onClick={() => setSelected(null)} style={{ ...S.btn, ...S.btnSecondary, marginBottom: 16 }}><ChevronLeft size={14} /> All Chambers</button>
+
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 16 }}>
+          <div style={S.card}>
+            <div style={{ ...S.flexBetween, marginBottom: 14 }}>
+              <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--gold-light)' }}>{ch.name}</div>
+              <span style={{ ...S.badge, background: status === 'active' ? 'rgba(76,175,125,0.15)' : 'rgba(224,82,82,0.15)', color: status === 'active' ? 'var(--success)' : 'var(--danger)', textTransform: 'capitalize' }}>{status}</span>
+            </div>
+            {[
+              { label: 'Plan', val: <span style={{ ...S.badge, background: `${PLAN_COLORS[ch.plan?.toLowerCase()]}20`, color: PLAN_COLORS[ch.plan?.toLowerCase()] }}>{limits.label} — {limits.price}</span> },
+              { label: 'Paid Until', val: ch.paidUntil ? `${ch.paidUntil}${daysLeft !== null ? ` (${daysLeft > 0 ? daysLeft + ' days left' : 'EXPIRED'})` : ''}` : 'Not set' },
+              { label: 'Email', val: ch.email }, { label: 'Phone', val: ch.phone }, { label: 'Address', val: ch.address },
+            ].filter(r => r.val).map(r => (
+              <div key={r.label} style={{ ...S.flexBetween, fontSize: 12, marginBottom: 8 }}>
+                <span style={{ color: 'var(--text-dim)' }}>{r.label}</span>
+                <span style={{ color: 'var(--text)' }}>{r.val}</span>
+              </div>
+            ))}
+          </div>
+
+          <div style={S.card}>
+            <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--gold-light)', marginBottom: 12 }}>Usage</div>
+            {[
+              { label: 'Users', used: chUsers.length, max: ch.maxAdvocatesOverride || limits.maxAdvocates, icon: '👤' },
+              { label: 'Cases', used: chCases.length, max: ch.maxCasesOverride || (limits.maxCases === 9999 ? 9999 : limits.maxCases), icon: '📁' },
+            ].map(r => {
+              const pct = Math.min((r.used / r.max) * 100, 100);
+              return (
+                <div key={r.label} style={{ marginBottom: 12 }}>
+                  <div style={{ ...S.flexBetween, marginBottom: 4, fontSize: 12 }}>
+                    <span style={{ color: 'var(--text-muted)' }}>{r.icon} {r.label}</span>
+                    <span style={{ color: pct >= 100 ? 'var(--danger)' : 'var(--text)' }}>{r.used} / {r.max === 9999 ? '∞' : r.max}</span>
+                  </div>
+                  <div style={{ height: 6, background: 'var(--navy)', borderRadius: 3 }}>
+                    <div style={{ height: '100%', borderRadius: 3, width: `${pct}%`, background: pct >= 100 ? 'var(--danger)' : pct > 80 ? 'var(--gold)' : 'var(--success)' }} />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        <div style={S.card}>
+          <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--gold-light)', marginBottom: 14 }}>Master Controls</div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 16 }}>
+            <div style={S.formGroup}><label style={S.label}>Plan</label>
+              <select style={S.input} value={ch.plan || 'starter'} onChange={e => updateChamber(ch.id, { plan: e.target.value })}>
+                {Object.entries(PLAN_LIMITS).map(([k, v]) => <option key={k} value={k}>{v.label} — {v.price}</option>)}
+              </select>
+            </div>
+            <div style={S.formGroup}><label style={S.label}>Paid Until</label>
+              <input style={S.input} type="date" value={ch.paidUntil || ''} onChange={e => updateChamber(ch.id, { paidUntil: e.target.value })} />
+            </div>
+            <div style={S.formGroup}><label style={S.label}>Max Advocates Override</label>
+              <input style={S.input} type="number" min="1" value={ch.maxAdvocatesOverride || limits.maxAdvocates} onChange={e => updateChamber(ch.id, { maxAdvocatesOverride: Number(e.target.value) })} />
+            </div>
+            <div style={S.formGroup}><label style={S.label}>Max Cases Override</label>
+              <input style={S.input} type="number" min="1" value={ch.maxCasesOverride || (limits.maxCases === 9999 ? '' : limits.maxCases)} onChange={e => updateChamber(ch.id, { maxCasesOverride: Number(e.target.value) })} placeholder="Leave blank for plan default" />
+            </div>
+          </div>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', paddingTop: 12, borderTop: '1px solid var(--border)' }}>
+            <span style={{ fontSize: 12, color: 'var(--text-muted)', alignSelf: 'center' }}>Quick Renew:</span>
+            {[1, 3, 6, 12].map(m => (
+              <button key={m} onClick={() => renew(ch.id, m)} style={{ ...S.btn, ...S.btnSecondary, fontSize: 11, padding: '5px 10px' }}>+{m}mo</button>
+            ))}
+            <div style={{ flex: 1 }} />
+            <button onClick={() => updateChamber(ch.id, { suspended: !ch.suspended })} style={{ ...S.btn, background: ch.suspended ? 'rgba(76,175,125,0.15)' : 'rgba(224,82,82,0.15)', color: ch.suspended ? 'var(--success)' : 'var(--danger)', border: `1px solid ${ch.suspended ? 'rgba(76,175,125,0.3)' : 'rgba(224,82,82,0.3)'}`, fontSize: 12 }}>
+              {ch.suspended ? '✓ Reactivate Chamber' : '⛔ Suspend Chamber'}
+            </button>
+          </div>
+        </div>
+
+        {/* Users in chamber */}
+        <div style={{ ...S.card, marginTop: 16 }}>
+          <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--gold-light)', marginBottom: 12 }}>Users in {ch.name} ({chUsers.length})</div>
+          <table style={S.table}>
+            <thead><tr><th style={S.th}>Name</th><th style={S.th}>Email</th><th style={S.th}>Role</th><th style={S.th}>Status</th></tr></thead>
+            <tbody>{chUsers.map(u => (
+              <tr key={u.id}>
+                <td style={S.td}>{u.name}</td>
+                <td style={{ ...S.td, fontSize: 12, color: 'var(--text-muted)' }}>{u.email}</td>
+                <td style={S.td}><StatusBadge status={u.role} /></td>
+                <td style={S.td}><span style={{ ...S.badge, background: u.active ? 'rgba(76,175,125,0.12)' : 'rgba(224,82,82,0.12)', color: u.active ? 'var(--success)' : 'var(--danger)' }}>{u.active ? 'Active' : 'Disabled'}</span></td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <div style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 16 }}>Complete control over all registered chambers. Chamber admins cannot see other chambers.</div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        {chambers.map(ch => {
+          const limits  = getPlanLimits(ch.plan);
+          const status  = getChamberStatus(ch);
+          const chUsers = allUsers.filter(u => u.chamber === ch.id || (ch.id === 'default' && (!u.chamber || u.chamber === 'default')));
+          const chCases = allCases.filter(c => !c.chamber || c.chamber === ch.id || (ch.id === 'default' && !c.chamber));
+          const daysLeft = ch.paidUntil ? Math.ceil((new Date(ch.paidUntil) - new Date()) / 86400000) : null;
+          const statusColor = { active: 'var(--success)', expiring: 'var(--gold)', expired: 'var(--danger)', suspended: 'var(--text-dim)' }[status];
+          return (
+            <div key={ch.id} style={{ ...S.card, borderColor: 'var(--border-mid)', cursor: 'pointer' }} onClick={() => setSelected(ch.id)}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+                <div style={{ width: 44, height: 44, borderRadius: 10, background: 'rgba(201,168,76,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                  <Scale size={20} style={{ color: 'var(--gold)' }} />
+                </div>
+                <div style={{ flex: 1 }}>
+                  <div style={{ ...S.flexBetween }}>
+                    <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)' }}>{ch.name}</div>
+                    <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                      <span style={{ ...S.badge, background: `${PLAN_COLORS[ch.plan?.toLowerCase()]}15`, color: PLAN_COLORS[ch.plan?.toLowerCase()], fontSize: 10 }}>{limits.label}</span>
+                      <span style={{ ...S.badge, background: `${statusColor}15`, color: statusColor, fontSize: 10, textTransform: 'capitalize' }}>{status}{status === 'expiring' ? ` (${daysLeft}d)` : ''}</span>
+                    </div>
+                  </div>
+                  <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4, display: 'flex', gap: 16 }}>
+                    <span>👤 {chUsers.length} users</span>
+                    <span>📁 {chCases.length} cases</span>
+                    <span>💰 {limits.price}</span>
+                    <span>📅 Paid until: {ch.paidUntil || 'Not set'}</span>
+                    {ch.email && <span>✉️ {ch.email}</span>}
+                  </div>
+                </div>
+                <ChevronRight size={16} style={{ color: 'var(--text-dim)', flexShrink: 0 }} />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// ─── MASTER FINANCE ────────────────────────────────────────────────────────────
+function MasterFinance({ user }) {
+  const chambers = getStorage('lb_chambers', [{ id: 'default', name: 'LawBox Legal Associates', plan: 'pro', paidUntil: '2025-12-31' }]);
+
+  const rows = chambers.map(ch => {
+    const limits = getPlanLimits(ch.plan);
+    const price  = parseInt((limits.price || '0').replace(/[^0-9]/g, '')) || 0;
+    const status = getChamberStatus(ch);
+    return { ...ch, limits, price, status };
+  });
+
+  const totalMRR = rows.filter(r => r.status === 'active' || r.status === 'expiring').reduce((s, r) => s + r.price, 0);
+  const totalARR = totalMRR * 12;
+
+  return (
+    <div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 14, marginBottom: 20 }}>
+        <StatCard icon={DollarSign} label="Monthly Revenue (MRR)" value={`৳${totalMRR.toLocaleString()}`} sub="active chambers" color="var(--gold)" />
+        <StatCard icon={TrendingUp} label="Annual Revenue (ARR)"  value={`৳${totalARR.toLocaleString()}`} sub="projected" color="var(--success)" />
+        <StatCard icon={Building}   label="Paying Chambers"        value={rows.filter(r => r.status !== 'expired' && r.status !== 'suspended').length} sub={`of ${rows.length} total`} color="var(--info)" />
+      </div>
+
+      <div style={S.card}>
+        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--gold-light)', marginBottom: 12 }}>Revenue by Chamber</div>
+        <table style={S.table}>
+          <thead><tr>
+            <th style={S.th}>Chamber</th>
+            <th style={S.th}>Plan</th>
+            <th style={S.th}>Monthly Fee</th>
+            <th style={S.th}>Paid Until</th>
+            <th style={S.th}>Status</th>
+          </tr></thead>
+          <tbody>
+            {rows.map(r => (
+              <tr key={r.id}>
+                <td style={{ ...S.td, fontWeight: 500 }}>{r.name}</td>
+                <td style={S.td}><span style={{ ...S.badge, background: 'rgba(201,168,76,0.1)', color: 'var(--gold-dim)', fontSize: 10 }}>{r.limits.label}</span></td>
+                <td style={{ ...S.td, fontWeight: 600, color: 'var(--gold)', fontFamily: 'var(--mono)' }}>৳{r.price.toLocaleString()}</td>
+                <td style={{ ...S.td, fontFamily: 'var(--mono)', fontSize: 12 }}>{r.paidUntil || '—'}</td>
+                <td style={S.td}><span style={{ ...S.badge, background: r.status === 'active' ? 'rgba(76,175,125,0.12)' : 'rgba(224,82,82,0.12)', color: r.status === 'active' ? 'var(--success)' : 'var(--danger)', textTransform: 'capitalize', fontSize: 10 }}>{r.status}</span></td>
+              </tr>
+            ))}
+            <tr style={{ background: 'rgba(201,168,76,0.05)' }}>
+              <td style={{ ...S.td, fontWeight: 700, color: 'var(--gold-light)' }} colSpan={2}>TOTAL MRR</td>
+              <td style={{ ...S.td, fontWeight: 700, color: 'var(--gold)', fontFamily: 'var(--mono)', fontSize: 15 }}>৳{totalMRR.toLocaleString()}</td>
+              <td colSpan={2} />
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+// ─── MASTER SETTINGS ──────────────────────────────────────────────────────────
+function MasterSettings({ user }) {
+  const [settings, setSettings] = useLocalState('lb_master_settings', {
+    platformName: 'LawBox', masterEmail: 'master@lawbox.io',
+    trialDays: 30, defaultPlan: 'starter',
+    maintenanceMode: false, allowRegistration: true,
+    supportEmail: 'support@lawbox.io', supportPhone: '+880 1700-000000',
+  });
+  const [saved, setSaved] = useState(false);
+
+  const save = () => { setSaved(true); setTimeout(() => setSaved(false), 2000); };
+
+  return (
+    <div style={{ maxWidth: 560 }}>
+      <div style={{ ...S.card, marginBottom: 16, borderColor: 'rgba(224,82,82,0.3)', background: 'rgba(224,82,82,0.04)' }}>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 6 }}>
+          <Shield size={14} style={{ color: '#e05252' }} />
+          <span style={{ fontSize: 13, fontWeight: 600, color: '#e05252' }}>Master Admin Settings</span>
+        </div>
+        <p style={{ fontSize: 12, color: 'var(--text-muted)' }}>These settings affect the entire platform. Only the Master Admin can access this page.</p>
+      </div>
+
+      <div style={S.card}>
+        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--gold-light)', marginBottom: 16 }}>Platform Settings</div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div style={S.formGroup}><label style={S.label}>Platform Name</label><input style={S.input} value={settings.platformName} onChange={e => setSettings(p => ({ ...p, platformName: e.target.value }))} /></div>
+          <div style={S.formGroup}><label style={S.label}>Master Admin Email</label><input style={S.input} value={settings.masterEmail} onChange={e => setSettings(p => ({ ...p, masterEmail: e.target.value }))} /></div>
+          <div style={S.formGroup}><label style={S.label}>Support Email</label><input style={S.input} value={settings.supportEmail} onChange={e => setSettings(p => ({ ...p, supportEmail: e.target.value }))} /></div>
+          <div style={S.formGroup}><label style={S.label}>Support Phone</label><input style={S.input} value={settings.supportPhone} onChange={e => setSettings(p => ({ ...p, supportPhone: e.target.value }))} /></div>
+          <div style={S.grid2}>
+            <div style={S.formGroup}><label style={S.label}>Trial Period (days)</label><input style={S.input} type="number" value={settings.trialDays} onChange={e => setSettings(p => ({ ...p, trialDays: Number(e.target.value) }))} /></div>
+            <div style={S.formGroup}><label style={S.label}>Default Plan</label>
+              <select style={S.input} value={settings.defaultPlan} onChange={e => setSettings(p => ({ ...p, defaultPlan: e.target.value }))}>
+                {Object.keys(PLAN_LIMITS).map(k => <option key={k} value={k}>{PLAN_LIMITS[k].label}</option>)}
+              </select>
+            </div>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {[
+              { key: 'allowRegistration', label: 'Allow new chamber registration', desc: 'If off, no new chambers can register' },
+              { key: 'maintenanceMode',   label: 'Maintenance Mode',               desc: 'Blocks all chamber logins except master admin' },
+            ].map(opt => (
+              <div key={opt.key} style={{ ...S.flexBetween, padding: '10px 12px', background: 'var(--navy)', borderRadius: 6 }}>
+                <div>
+                  <div style={{ fontSize: 13, color: 'var(--text)' }}>{opt.label}</div>
+                  <div style={{ fontSize: 11, color: 'var(--text-dim)' }}>{opt.desc}</div>
+                </div>
+                <button onClick={() => setSettings(p => ({ ...p, [opt.key]: !p[opt.key] }))} style={{ width: 44, height: 24, borderRadius: 12, background: settings[opt.key] ? 'var(--gold)' : 'var(--navy-light)', border: 'none', cursor: 'pointer', position: 'relative', transition: 'background 0.2s' }}>
+                  <div style={{ width: 18, height: 18, borderRadius: '50%', background: 'white', position: 'absolute', top: 3, transition: 'left 0.2s', left: settings[opt.key] ? 23 : 3 }} />
+                </button>
+              </div>
+            ))}
+          </div>
+          <button onClick={save} style={{ ...S.btn, ...S.btnPrimary, alignSelf: 'flex-start' }}>
+            {saved ? '✅ Saved!' : '💾 Save Settings'}
+          </button>
+        </div>
+      </div>
+
+      <div style={{ ...S.card, marginTop: 16 }}>
+        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--gold-light)', marginBottom: 12 }}>Master Admin Credentials</div>
+        <div style={{ padding: '10px 12px', background: 'var(--navy)', borderRadius: 6, fontSize: 12 }}>
+          <div style={{ color: 'var(--text-muted)', marginBottom: 4 }}>Current master login:</div>
+          <div style={{ color: 'var(--text)', fontFamily: 'var(--mono)' }}>master@lawbox.io / Master@2024!</div>
+          <div style={{ color: 'var(--text-dim)', fontSize: 11, marginTop: 6 }}>⚠️ Change this password immediately in production. Keep it secret — this account controls everything.</div>
+        </div>
+      </div>
     </div>
   );
 }
