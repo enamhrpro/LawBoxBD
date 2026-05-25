@@ -1,0 +1,40 @@
+VAKALATNAMA
+============
+
+In the Court of {{ .court_name }}
+Case No.: {{ .case_number }}
+Year: {{ .year }}
+
+{{ upper .case_type }} CASE
+
+BETWEEN:
+{{ .plaintiff_name }} ... Plaintiff/Petitioner
+AND
+{{ .defendant_name }} ... Defendant/Respondent
+
+I/We, {{ .client_name }}, the above-named Plaintiff/Petitioner/Defendant/Respondent in the above-mentioned case,
+do hereby appoint, authorise and retain {{ .advocate_name }}, Advocate of the {{ .court_name }},
+to appear, act and plead in the above case on my/our behalf.
+
+I/We authorise my/our said Advocate:
+
+1. To appear before the Court and all its officers in the said case and in all matters
+   connected with the same.
+2. To institute, carry on, defend, compromise, refer to arbitration or withdraw any suit,
+   proceedings or reference in connection with the said case.
+3. To receive any money or any document or order payable or deliverable to me/us.
+4. To sign any document or pleadings in the said proceedings on my/our behalf.
+
+Date: {{ .date }}
+Place: {{ .place }}
+
+________________________
+Signature of the Client
+{{ .client_name }}
+{{ .client_address }}
+
+Accepted:
+________________________
+{{ .advocate_name }}
+Advocate
+Bar Registration No.: {{ .advocate_bar_no }}

@@ -1,0 +1,382 @@
+# LawBoxBD — Upgrade additions (Phase 4)
+# Usage: docker compose -f docker-compose.yml -f docker-compose.upgrade.yml up --build
+#
+# This file ONLY contains the NEW services and infrastructure.
+# Existing services in docker-compose.yml are untouched.
+
+x-go-svc: &go-svc
+  restart: unless-stopped
+  networks: [lawbox]
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+x-go-env: &go-env
+  APP_ENV: ${APP_ENV:-development}
+  DB_PORT: "5432"
+  DB_USER: ${DB_USER:-postgres}
+  DB_PASSWORD: ${DB_PASSWORD:-secret}
+  DB_SSLMODE: disable
+  JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set in .env}
+  REDIS_URL: redis://:${REDIS_PASSWORD:-redispass}@redis:6379/0
+
+x-pg-healthcheck: &pg-healthcheck
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres}"]
+    interval: 5s
+    timeout: 5s
+    retries: 10
+    start_period: 10s
+
+services:
+
+  # ────────────────────────────────────────────────────────────────────────────
+  # Vector Database — Qdrant
+  # ────────────────────────────────────────────────────────────────────────────
+
+  qdrant:
+    image: qdrant/qdrant:v1.9.2
+    restart: unless-stopped
+    ports:
+      - "6333:6333"   # REST API
+      - "6334:6334"   # gRPC
+    volumes:
+      - qdrant-data:/qdrant/storage
+    networks: [lawbox]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:6333/healthz || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # ────────────────────────────────────────────────────────────────────────────
+  # Embedding Sidecar — LaBSE / bge-m3 / e5-large via sentence-transformers
+  # ────────────────────────────────────────────────────────────────────────────
+
+  embedding-svc:
+    image: ghcr.io/lawbox/embedding-svc:latest
+    # Build locally if image not available:
+    build:
+      context: ./embedding-svc
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports: ["8200:8200"]
+    environment:
+      DEFAULT_MODEL: ${EMBEDDING_MODEL:-labse}
+      DEVICE: cpu          # cuda | cpu
+      MAX_BATCH_SIZE: 32
+    volumes:
+      - embedding-models:/root/.cache/torch
+    networks: [lawbox]
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8200/health"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 60s   # model loading takes time
+
+  # ────────────────────────────────────────────────────────────────────────────
+  # New PostgreSQL instances (ports 5438-5445)
+  # ────────────────────────────────────────────────────────────────────────────
+
+  knowledge-db:
+    image: postgres:16-alpine
+    <<: *pg-healthcheck
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: knowledge_db
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-secret}
+    volumes:
+      - knowledge-db-data:/var/lib/postgresql/data
+      - ./knowledge-service/migrations:/docker-entrypoint-initdb.d:ro
+    ports: ["5438:5432"]
+    networks: [lawbox]
+
+  rag-db:
+    image: postgres:16-alpine
+    <<: *pg-healthcheck
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: rag_db
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-secret}
+    volumes:
+      - rag-db-data:/var/lib/postgresql/data
+      - ./rag-service/migrations:/docker-entrypoint-initdb.d:ro
+    ports: ["5439:5432"]
+    networks: [lawbox]
+
+  search-db:
+    image: postgres:16-alpine
+    <<: *pg-healthcheck
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: search_db
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-secret}
+    volumes:
+      - search-db-data:/var/lib/postgresql/data
+      - ./search-service/migrations:/docker-entrypoint-initdb.d:ro
+    ports: ["5440:5432"]
+    networks: [lawbox]
+
+  ocr-db:
+    image: postgres:16-alpine
+    <<: *pg-healthcheck
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ocr_db
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-secret}
+    volumes:
+      - ocr-db-data:/var/lib/postgresql/data
+      - ./ocr-service/migrations:/docker-entrypoint-initdb.d:ro
+    ports: ["5441:5432"]
+    networks: [lawbox]
+
+  workflow-db:
+    image: postgres:16-alpine
+    <<: *pg-healthcheck
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: workflow_db
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-secret}
+    volumes:
+      - workflow-db-data:/var/lib/postgresql/data
+      - ./workflow-service/migrations:/docker-entrypoint-initdb.d:ro
+    ports: ["5442:5432"]
+    networks: [lawbox]
+
+  notif-db:
+    image: postgres:16-alpine
+    <<: *pg-healthcheck
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: notif_db
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-secret}
+    volumes:
+      - notif-db-data:/var/lib/postgresql/data
+      - ./notification-service/migrations:/docker-entrypoint-initdb.d:ro
+    ports: ["5443:5432"]
+    networks: [lawbox]
+
+  analytics-db:
+    image: postgres:16-alpine
+    <<: *pg-healthcheck
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: analytics_db
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-secret}
+    volumes:
+      - analytics-db-data:/var/lib/postgresql/data
+      - ./analytics-service/migrations:/docker-entrypoint-initdb.d:ro
+    ports: ["5444:5432"]
+    networks: [lawbox]
+
+  audit-db:
+    image: postgres:16-alpine
+    <<: *pg-healthcheck
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: audit_db
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-secret}
+    volumes:
+      - audit-db-data:/var/lib/postgresql/data
+      - ./audit-service/migrations:/docker-entrypoint-initdb.d:ro
+    ports: ["5445:5432"]
+    networks: [lawbox]
+
+  # ────────────────────────────────────────────────────────────────────────────
+  # New Go Microservices
+  # ────────────────────────────────────────────────────────────────────────────
+
+  knowledge-service:
+    <<: *go-svc
+    build:
+      context: ./knowledge-service
+      dockerfile: Dockerfile
+    ports: ["8086:8086"]
+    environment:
+      <<: *go-env
+      SERVER_PORT: "8086"
+      DB_HOST: knowledge-db
+      DB_NAME: knowledge_db
+      QDRANT_URL: http://qdrant:6333
+      QDRANT_COLLECTION: ${QDRANT_COLLECTION:-legal_docs_labse}
+      EMBEDDING_URL: http://embedding-svc:8200
+      STORAGE_DIR: /app/knowledge-uploads
+      RAG_SERVICE_URL: http://rag-service:8087
+    volumes:
+      - knowledge-uploads:/app/knowledge-uploads
+    depends_on:
+      knowledge-db:
+        condition: service_healthy
+      qdrant:
+        condition: service_healthy
+      rag-service:
+        condition: service_started
+
+  rag-service:
+    <<: *go-svc
+    build:
+      context: ./rag-service
+      dockerfile: Dockerfile
+    ports: ["8087:8087"]
+    environment:
+      <<: *go-env
+      SERVER_PORT: "8087"
+      DB_HOST: rag-db
+      DB_NAME: rag_db
+      QDRANT_URL: http://qdrant:6333
+      QDRANT_COLLECTION: ${QDRANT_COLLECTION:-legal_docs_labse}
+      EMBEDDING_URL: http://embedding-svc:8200
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-labse}
+      CHUNK_SIZE: ${CHUNK_SIZE:-1000}
+      CHUNK_OVERLAP: ${CHUNK_OVERLAP:-200}
+      TOP_K: ${TOP_K:-5}
+      SCORE_THRESHOLD: ${SCORE_THRESHOLD:-0.6}
+      RERANK_ENABLED: ${RERANK_ENABLED:-true}
+    depends_on:
+      rag-db:
+        condition: service_healthy
+      qdrant:
+        condition: service_healthy
+      embedding-svc:
+        condition: service_healthy
+
+  search-service:
+    <<: *go-svc
+    build:
+      context: ./search-service
+      dockerfile: Dockerfile
+    ports: ["8088:8088"]
+    environment:
+      <<: *go-env
+      SERVER_PORT: "8088"
+      DB_HOST: search-db
+      DB_NAME: search_db
+      RAG_SERVICE_URL: http://rag-service:8087
+      KNOWLEDGE_SERVICE_URL: http://knowledge-service:8086
+    depends_on:
+      search-db:
+        condition: service_healthy
+      rag-service:
+        condition: service_started
+
+  ocr-service:
+    <<: *go-svc
+    build:
+      context: ./ocr-service
+      dockerfile: Dockerfile
+    ports: ["8089:8089"]
+    environment:
+      <<: *go-env
+      SERVER_PORT: "8089"
+      DB_HOST: ocr-db
+      DB_NAME: ocr_db
+      TESSERACT_LANG: ${TESSERACT_LANG:-eng+ben}
+      STORAGE_DIR: /app/ocr-uploads
+      AI_SERVICE_URL: http://ai-assistant-service:8085
+    volumes:
+      - ocr-uploads:/app/ocr-uploads
+    depends_on:
+      ocr-db:
+        condition: service_healthy
+
+  workflow-service:
+    <<: *go-svc
+    build:
+      context: ./workflow-service
+      dockerfile: Dockerfile
+    ports: ["8090:8090"]
+    environment:
+      <<: *go-env
+      SERVER_PORT: "8090"
+      DB_HOST: workflow-db
+      DB_NAME: workflow_db
+      NOTIFICATION_SERVICE_URL: http://notification-service:8091
+      AUDIT_SERVICE_URL: http://audit-service:8093
+    depends_on:
+      workflow-db:
+        condition: service_healthy
+
+  notification-service:
+    <<: *go-svc
+    build:
+      context: ./notification-service
+      dockerfile: Dockerfile
+    ports: ["8091:8091"]
+    environment:
+      <<: *go-env
+      SERVER_PORT: "8091"
+      DB_HOST: notif-db
+      DB_NAME: notif_db
+      SENDGRID_API_KEY: ${SENDGRID_API_KEY:-}
+      TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
+      TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
+      TWILIO_FROM_NUMBER: ${TWILIO_FROM_NUMBER:-}
+      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-}
+      FIREBASE_CREDENTIALS: ${FIREBASE_CREDENTIALS:-}
+    depends_on:
+      notif-db:
+        condition: service_healthy
+
+  analytics-service:
+    <<: *go-svc
+    build:
+      context: ./analytics-service
+      dockerfile: Dockerfile
+    ports: ["8092:8092"]
+    environment:
+      <<: *go-env
+      SERVER_PORT: "8092"
+      DB_HOST: analytics-db
+      DB_NAME: analytics_db
+    depends_on:
+      analytics-db:
+        condition: service_healthy
+
+  audit-service:
+    <<: *go-svc
+    build:
+      context: ./audit-service
+      dockerfile: Dockerfile
+    ports: ["8093:8093"]
+    environment:
+      <<: *go-env
+      SERVER_PORT: "8093"
+      DB_HOST: audit-db
+      DB_NAME: audit_db
+    depends_on:
+      audit-db:
+        condition: service_healthy
+
+# ────────────────────────────────────────────────────────────────────────────
+# Named volumes (new)
+# ────────────────────────────────────────────────────────────────────────────
+
+volumes:
+  qdrant-data:
+  embedding-models:
+  knowledge-uploads:
+  knowledge-db-data:
+  rag-db-data:
+  search-db-data:
+  ocr-db-data:
+  workflow-db-data:
+  notif-db-data:
+  analytics-db-data:
+  audit-db-data:
+  ocr-uploads:
+
+networks:
+  lawbox:
+    external: true
+    name: lawbox-network

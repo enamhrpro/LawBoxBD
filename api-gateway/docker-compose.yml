@@ -1,0 +1,31 @@
+version: "3.9"
+
+services:
+  api-gateway:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      APP_ENV: development
+      AUTH_SERVICE_URL: http://auth-service:8080
+      CHAMBER_SERVICE_URL: http://chamber-service:8081
+      CASE_SERVICE_URL: http://case-service:8082
+      BILLING_SERVICE_URL: http://billing-service:8083
+      DOCUMENT_SERVICE_URL: http://document-service:8084
+      AI_SERVICE_URL: http://ai-assistant-service:8085
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
+networks:
+  default:
+    name: lawbox-network
+    external: true

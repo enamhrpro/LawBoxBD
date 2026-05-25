@@ -1,0 +1,45 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: lawbox-config
+  namespace: lawbox
+data:
+  APP_ENV: "production"
+  DB_PORT: "5432"
+  DB_USER: "postgres"
+  DB_SSLMODE: "disable"
+
+  # Service URLs (cluster-internal DNS)
+  AUTH_SERVICE_URL:     "http://auth-service:8080"
+  CHAMBER_SERVICE_URL:  "http://chamber-service:8081"
+  CASE_SERVICE_URL:     "http://case-service:8082"
+  BILLING_SERVICE_URL:  "http://billing-service:8083"
+  DOCUMENT_SERVICE_URL: "http://document-service:8084"
+  AI_SERVICE_URL:       "http://ai-assistant-service:8085"
+
+  # Redis (password injected from Secret at runtime)
+  REDIS_URL: "redis://:$(REDIS_PASSWORD)@redis:6379/0"
+
+  # Auth
+  JWT_EXPIRE_HOURS: "168"
+
+  # Rate limiting
+  RATE_LIMIT_RPM: "200"
+
+  # OpenAI
+  OPENAI_MODEL:    "gpt-4o-mini"
+  OPENAI_BASE_URL: "https://api.openai.com/v1"
+
+  # Frontend
+  NEXT_PUBLIC_APP_NAME: "LawBox"
+
+  # Storage
+  STORAGE_DIR: "/app/uploads"
+
+  # Individual DB hostnames
+  AUTH_DB_HOST:     "auth-db"
+  CHAMBER_DB_HOST:  "chamber-db"
+  CASE_DB_HOST:     "case-db"
+  BILLING_DB_HOST:  "billing-db"
+  DOCUMENT_DB_HOST: "document-db"
+  AI_DB_HOST:       "ai-db"

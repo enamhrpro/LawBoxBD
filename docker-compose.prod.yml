@@ -1,0 +1,171 @@
+# Production overrides — never use docker-compose.yml alone in production.
+#
+# Usage:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+#
+# Key differences from dev:
+#   • No host-exposed database/service ports (databases are internal only)
+#   • Image tags pulled from registry instead of local builds
+#   • Resource limits enforced
+#   • Read-only filesystems where possible
+#   • Replicas for gateway and web
+#   • Stricter restart policy (on-failure:5)
+
+x-prod-deploy: &prod-deploy
+  deploy:
+    restart_policy:
+      condition: on-failure
+      max_attempts: 5
+      delay: 10s
+    resources:
+      limits:
+        cpus: "0.50"
+        memory: 256M
+      reservations:
+        cpus: "0.10"
+        memory: 64M
+
+x-prod-deploy-heavy: &prod-deploy-heavy
+  deploy:
+    restart_policy:
+      condition: on-failure
+      max_attempts: 5
+      delay: 10s
+    resources:
+      limits:
+        cpus: "1.00"
+        memory: 512M
+      reservations:
+        cpus: "0.25"
+        memory: 128M
+
+services:
+
+  # ── Databases: close all host-side ports in production ──────────────────────
+
+  auth-db:
+    ports: !reset []
+    <<: *prod-deploy
+
+  chamber-db:
+    ports: !reset []
+    <<: *prod-deploy
+
+  case-db:
+    ports: !reset []
+    <<: *prod-deploy
+
+  billing-db:
+    ports: !reset []
+    <<: *prod-deploy
+
+  document-db:
+    ports: !reset []
+    <<: *prod-deploy
+
+  ai-db:
+    ports: !reset []
+    <<: *prod-deploy
+
+  redis:
+    ports: !reset []
+    <<: *prod-deploy
+
+  # ── Microservices: pull pre-built images, close host ports ──────────────────
+
+  auth-service:
+    image: ${REGISTRY:-ghcr.io/lawbox}/auth-service:${IMAGE_TAG:-latest}
+    build: !reset null
+    ports: !reset []
+    environment:
+      APP_ENV: production
+    <<: *prod-deploy
+
+  chamber-service:
+    image: ${REGISTRY:-ghcr.io/lawbox}/chamber-service:${IMAGE_TAG:-latest}
+    build: !reset null
+    ports: !reset []
+    environment:
+      APP_ENV: production
+    <<: *prod-deploy
+
+  case-service:
+    image: ${REGISTRY:-ghcr.io/lawbox}/case-service:${IMAGE_TAG:-latest}
+    build: !reset null
+    ports: !reset []
+    environment:
+      APP_ENV: production
+    <<: *prod-deploy
+
+  billing-service:
+    image: ${REGISTRY:-ghcr.io/lawbox}/billing-service:${IMAGE_TAG:-latest}
+    build: !reset null
+    ports: !reset []
+    environment:
+      APP_ENV: production
+    <<: *prod-deploy
+
+  document-service:
+    image: ${REGISTRY:-ghcr.io/lawbox}/document-service:${IMAGE_TAG:-latest}
+    build: !reset null
+    ports: !reset []
+    environment:
+      APP_ENV: production
+    <<: *prod-deploy
+
+  ai-assistant-service:
+    image: ${REGISTRY:-ghcr.io/lawbox}/ai-assistant-service:${IMAGE_TAG:-latest}
+    build: !reset null
+    ports: !reset []
+    environment:
+      APP_ENV: production
+    <<: *prod-deploy-heavy
+
+  # ── API Gateway: expose only through Nginx, add replicas ────────────────────
+
+  api-gateway:
+    image: ${REGISTRY:-ghcr.io/lawbox}/api-gateway:${IMAGE_TAG:-latest}
+    build: !reset null
+    ports: !reset []
+    environment:
+      APP_ENV: production
+      RATE_LIMIT_RPM: ${RATE_LIMIT_RPM:-200}
+    deploy:
+      replicas: 2
+      restart_policy:
+        condition: on-failure
+        max_attempts: 5
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 128M
+        reservations:
+          cpus: "0.10"
+          memory: 32M
+
+  # ── Web: standalone Next.js, add replicas ────────────────────────────────────
+
+  web:
+    image: ${REGISTRY:-ghcr.io/lawbox}/web:${IMAGE_TAG:-latest}
+    build: !reset null
+    ports: !reset []
+    deploy:
+      replicas: 2
+      restart_policy:
+        condition: on-failure
+        max_attempts: 5
+      resources:
+        limits:
+          cpus: "1.00"
+          memory: 512M
+        reservations:
+          cpus: "0.25"
+          memory: 128M
+
+  # ── Nginx: SSL enabled, only 80+443 exposed ──────────────────────────────────
+
+  nginx:
+    ports:
+      - "80:80"
+      - "443:443"
+    <<: *prod-deploy

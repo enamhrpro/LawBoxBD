@@ -1,0 +1,36 @@
+LEGAL NOTICE
+=============
+
+Date: {{ .date }}
+
+To,
+{{ .recipient_name }}
+{{ .recipient_address }}
+
+Through: {{ .recipient_advocate | default "Self" }}
+
+Subject: {{ .subject }}
+
+Dear Sir/Madam,
+
+I am directed by and on behalf of my client, {{ .sender_name }}, resident of {{ .sender_address }},
+to serve upon you this Legal Notice as follows:
+
+{{ .notice_body }}
+
+You are hereby called upon to {{ .demand }} within {{ .response_days | default "15" }} ({{ spell_days .response_days | default "fifteen" }})
+days from the receipt of this notice, failing which my client shall be constrained to initiate
+appropriate legal proceedings against you before the competent court of law, without any further
+notice to you, which may entail costs and consequences which you shall be solely liable for.
+
+Please note that this notice is being served without prejudice to any other rights or remedies
+available to my client under any law.
+
+Yours faithfully,
+
+{{ .advocate_name }}
+Advocate
+{{ .chamber_name }}
+{{ .chamber_address }}
+
+cc: Client

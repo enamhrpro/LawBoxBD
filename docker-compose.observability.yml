@@ -1,0 +1,102 @@
+# LawBoxBD — Observability Stack
+# Usage: docker compose -f docker-compose.yml -f docker-compose.upgrade.yml -f docker-compose.observability.yml up -d
+
+services:
+
+  # ── Prometheus — metrics collection ─────────────────────────────────────────
+  prometheus:
+    image: prom/prometheus:v2.52.0
+    restart: unless-stopped
+    ports: ["9090:9090"]
+    volumes:
+      - ./observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--storage.tsdb.retention.time=30d'
+      - '--web.enable-lifecycle'
+    networks: [lawbox]
+
+  # ── Grafana — dashboards ─────────────────────────────────────────────────────
+  grafana:
+    image: grafana/grafana:10.4.3
+    restart: unless-stopped
+    ports: ["3001:3000"]
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-lawbox-grafana}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    networks: [lawbox]
+    depends_on: [prometheus, loki]
+
+  # ── Loki — log aggregation ───────────────────────────────────────────────────
+  loki:
+    image: grafana/loki:2.9.7
+    restart: unless-stopped
+    ports: ["3100:3100"]
+    volumes:
+      - ./observability/loki/loki.yml:/etc/loki/config.yaml:ro
+      - loki-data:/loki
+    command: -config.file=/etc/loki/config.yaml
+    networks: [lawbox]
+
+  # ── Promtail — log shipper from Docker containers ───────────────────────────
+  promtail:
+    image: grafana/promtail:2.9.7
+    restart: unless-stopped
+    volumes:
+      - /var/log:/var/log:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - ./observability/promtail/promtail.yml:/etc/promtail/config.yaml:ro
+    command: -config.file=/etc/promtail/config.yaml
+    networks: [lawbox]
+    depends_on: [loki]
+
+  # ── Jaeger — distributed tracing ────────────────────────────────────────────
+  jaeger:
+    image: jaegertracing/all-in-one:1.57
+    restart: unless-stopped
+    ports:
+      - "16686:16686"   # Jaeger UI
+      - "4317:4317"     # OTLP gRPC
+      - "4318:4318"     # OTLP HTTP
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+      SPAN_STORAGE_TYPE: badger
+      BADGER_EPHEMERAL: "false"
+      BADGER_DIRECTORY_VALUE: /badger/data
+      BADGER_DIRECTORY_KEY: /badger/key
+    volumes:
+      - jaeger-data:/badger
+    networks: [lawbox]
+
+  # ── OpenTelemetry Collector — central telemetry router ───────────────────────
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.101.0
+    restart: unless-stopped
+    ports:
+      - "4319:4317"   # OTLP gRPC (avoid conflict with Jaeger)
+      - "4320:4318"   # OTLP HTTP
+      - "8888:8888"   # Prometheus metrics (self)
+    volumes:
+      - ./observability/otel/otel-collector.yml:/etc/otelcol/config.yaml:ro
+    command: --config /etc/otelcol/config.yaml
+    networks: [lawbox]
+    depends_on: [jaeger, prometheus]
+
+volumes:
+  prometheus-data:
+  grafana-data:
+  loki-data:
+  jaeger-data:
+
+networks:
+  lawbox:
+    external: true
+    name: lawbox-network

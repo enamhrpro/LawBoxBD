@@ -1,0 +1,62 @@
+IN THE COURT OF {{ upper .court_name }}
+{{ upper .district }} DISTRICT
+
+CIVIL SUIT NO. _____ OF {{ .year }}
+
+{{ upper .plaintiff_name }}
+Son/Daughter of {{ .plaintiff_father_name }}
+Resident of {{ .plaintiff_address }}
+                                        ... Plaintiff
+
+VERSUS
+
+{{ upper .defendant_name }}
+Son/Daughter of {{ .defendant_father_name }}
+Resident of {{ .defendant_address }}
+                                        ... Defendant
+
+PLAINT
+
+The Plaintiff above-named most respectfully submits as follows:
+
+1. JURISDICTION:
+   That this Honourable Court has jurisdiction to try and decide this suit as the cause of
+   action wholly or in part arose within the territorial jurisdiction of this Court, and the
+   suit is valued at Taka {{ .suit_value }} ({{ .suit_value_words }}) which is within the
+   pecuniary jurisdiction of this Court.
+
+2. CAUSE OF ACTION:
+   That the cause of action arose on {{ .cause_of_action_date }} when {{ .cause_of_action_desc }}.
+
+3. FACTS:
+{{ .facts }}
+
+4. RELIEF CLAIMED:
+   The Plaintiff, therefore, prays for the following reliefs:
+
+{{ .reliefs }}
+
+5. VALUATION:
+   The Plaintiff values this suit at Taka {{ .suit_value }} ({{ .suit_value_words }}) for the
+   purpose of court fees and jurisdiction. Court fees of Taka {{ .court_fee }} has been
+   paid herewith.
+
+6. LIMITATION:
+   The suit is within limitation as the cause of action arose on {{ .cause_of_action_date }}.
+
+VERIFICATION:
+
+I, {{ .plaintiff_name }}, the Plaintiff above-named do hereby verify that the contents of
+paragraphs 1 to 6 are true to my personal knowledge and those stated on information and
+belief are believed to be true. Nothing material has been concealed.
+
+Verified at {{ .place }} this {{ .date }}.
+
+________________________
+Plaintiff
+
+Through:
+________________________
+{{ .advocate_name }}
+Advocate
+Bar Registration No.: {{ .advocate_bar_no }}

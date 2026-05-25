@@ -1,0 +1,442 @@
+# LawBox — Unified local development stack
+# Usage: cp .env.example .env  →  docker compose up --build
+#
+# Services exposed on host:
+#   http://localhost       → Nginx (routes web + /api/)
+#   http://localhost:3000  → Next.js frontend (direct)
+#   http://localhost:8000  → API Gateway (direct)
+#   postgres per service   → ports 5432-5437
+#   redis                  → port 6379
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-restart: &restart
+  restart: unless-stopped
+
+x-go-svc: &go-svc
+  restart: unless-stopped
+  networks: [lawbox]
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+x-pg-healthcheck: &pg-healthcheck
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres}"]
+    interval: 5s
+    timeout: 5s
+    retries: 10
+    start_period: 10s
+
+# ── Shared environment variables injected into every Go service ────────────────
+# Override any of these in your .env file.
+x-go-env: &go-env
+  APP_ENV: ${APP_ENV:-development}
+  DB_PORT: "5432"
+  DB_USER: ${DB_USER:-postgres}
+  DB_PASSWORD: ${DB_PASSWORD:-secret}
+  DB_SSLMODE: disable
+  JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set in .env}
+  REDIS_URL: redis://:${REDIS_PASSWORD:-redispass}@redis:6379/0
+
+services:
+
+  # ────────────────────────────────────────────────────────────────────────────
+  # PostgreSQL — one isolated instance per service (true microservice isolation)
+  # ────────────────────────────────────────────────────────────────────────────
+
+  auth-db:
+    image: postgres:16-alpine
+    <<: [*pg-healthcheck, *restart]
+    environment:
+      POSTGRES_DB: auth_db
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-secret}
+    volumes:
+      - auth-db-data:/var/lib/postgresql/data
+      - ./auth-service/migrations:/docker-entrypoint-initdb.d:ro
+    ports: ["5432:5432"]
+    networks: [lawbox]
+    logging: *default-logging
+
+  chamber-db:
+    image: postgres:16-alpine
+    <<: [*pg-healthcheck, *restart]
+    environment:
+      POSTGRES_DB: chamber_db
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-secret}
+    volumes:
+      - chamber-db-data:/var/lib/postgresql/data
+      - ./chamber-service/migrations:/docker-entrypoint-initdb.d:ro
+    ports: ["5433:5432"]
+    networks: [lawbox]
+    logging: *default-logging
+
+  case-db:
+    image: postgres:16-alpine
+    <<: [*pg-healthcheck, *restart]
+    environment:
+      POSTGRES_DB: case_db
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-secret}
+    volumes:
+      - case-db-data:/var/lib/postgresql/data
+      - ./case-service/migrations:/docker-entrypoint-initdb.d:ro
+    ports: ["5434:5432"]
+    networks: [lawbox]
+    logging: *default-logging
+
+  billing-db:
+    image: postgres:16-alpine
+    <<: [*pg-healthcheck, *restart]
+    environment:
+      POSTGRES_DB: billing_db
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-secret}
+    volumes:
+      - billing-db-data:/var/lib/postgresql/data
+      - ./billing-service/migrations:/docker-entrypoint-initdb.d:ro
+    ports: ["5435:5432"]
+    networks: [lawbox]
+    logging: *default-logging
+
+  document-db:
+    image: postgres:16-alpine
+    <<: [*pg-healthcheck, *restart]
+    environment:
+      POSTGRES_DB: document_db
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-secret}
+    volumes:
+      - document-db-data:/var/lib/postgresql/data
+      - ./document-service/migrations:/docker-entrypoint-initdb.d:ro
+    ports: ["5436:5432"]
+    networks: [lawbox]
+    logging: *default-logging
+
+  ai-db:
+    image: postgres:16-alpine
+    <<: [*pg-healthcheck, *restart]
+    environment:
+      POSTGRES_DB: ai_db
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-secret}
+    volumes:
+      - ai-db-data:/var/lib/postgresql/data
+      - ./ai-assistant-service/migrations:/docker-entrypoint-initdb.d:ro
+    ports: ["5437:5432"]
+    networks: [lawbox]
+    logging: *default-logging
+
+  knowledge-db:
+    image: postgres:16-alpine
+    <<: [*pg-healthcheck, *restart]
+    environment:
+      POSTGRES_DB: knowledge_db
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-secret}
+    volumes:
+      - knowledge-db-data:/var/lib/postgresql/data
+      - ./knowledge-service/migrations:/docker-entrypoint-initdb.d:ro
+    ports: ["5438:5432"]
+    networks: [lawbox]
+    logging: *default-logging
+
+  # ────────────────────────────────────────────────────────────────────────────
+  # Redis — shared for rate limiting (api-gateway) and session cache (auth)
+  # ────────────────────────────────────────────────────────────────────────────
+
+  redis:
+    image: redis:7-alpine
+    <<: *restart
+    command: >
+      redis-server
+      --appendonly yes
+      --requirepass ${REDIS_PASSWORD:-redispass}
+      --maxmemory 256mb
+      --maxmemory-policy allkeys-lru
+    ports: ["6379:6379"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:-redispass}", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+    networks: [lawbox]
+    logging: *default-logging
+
+  # ────────────────────────────────────────────────────────────────────────────
+  # Go Microservices
+  # ────────────────────────────────────────────────────────────────────────────
+
+  auth-service:
+    <<: *go-svc
+    build:
+      context: ./auth-service
+      dockerfile: Dockerfile
+    ports: ["8080:8080"]
+    environment:
+      <<: *go-env
+      SERVER_PORT: "8080"
+      DB_HOST: auth-db
+      DB_NAME: auth_db
+      JWT_EXPIRE_HOURS: ${JWT_EXPIRE_HOURS:-168}
+    depends_on:
+      auth-db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  chamber-service:
+    <<: *go-svc
+    build:
+      context: ./chamber-service
+      dockerfile: Dockerfile
+    ports: ["8081:8081"]
+    environment:
+      <<: *go-env
+      SERVER_PORT: "8081"
+      DB_HOST: chamber-db
+      DB_NAME: chamber_db
+      AUTH_SERVICE_URL: http://auth-service:8080
+      BILLING_SERVICE_URL: http://billing-service:8083
+    depends_on:
+      chamber-db:
+        condition: service_healthy
+      auth-service:
+        condition: service_started
+      billing-service:
+        condition: service_started
+      redis:
+        condition: service_healthy
+
+  case-service:
+    <<: *go-svc
+    build:
+      context: ./case-service
+      dockerfile: Dockerfile
+    ports: ["8082:8082"]
+    environment:
+      <<: *go-env
+      SERVER_PORT: "8082"
+      DB_HOST: case-db
+      DB_NAME: case_db
+    depends_on:
+      case-db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  billing-service:
+    <<: *go-svc
+    build:
+      context: ./billing-service
+      dockerfile: Dockerfile
+    ports: ["8083:8083"]
+    environment:
+      <<: *go-env
+      SERVER_PORT: "8083"
+      DB_HOST: billing-db
+      DB_NAME: billing_db
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+    depends_on:
+      billing-db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  document-service:
+    <<: *go-svc
+    build:
+      context: ./document-service
+      dockerfile: Dockerfile
+    ports: ["8084:8084"]
+    environment:
+      <<: *go-env
+      SERVER_PORT: "8084"
+      DB_HOST: document-db
+      DB_NAME: document_db
+      STORAGE_DIR: /app/uploads
+    volumes:
+      - document-uploads:/app/uploads
+    depends_on:
+      document-db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  ai-assistant-service:
+    <<: *go-svc
+    build:
+      context: ./ai-assistant-service
+      dockerfile: Dockerfile
+    ports: ["8085:8085"]
+    environment:
+      <<: *go-env
+      SERVER_PORT: "8085"
+      DB_HOST: ai-db
+      DB_NAME: ai_db
+      OPENAI_API_KEY: ${OPENAI_API_KEY:?OPENAI_API_KEY must be set in .env}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
+    depends_on:
+      ai-db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  knowledge-service:
+    <<: *go-svc
+    build:
+      context: ./knowledge-service
+      dockerfile: Dockerfile
+    ports: ["8086:8086"]
+    environment:
+      <<: *go-env
+      SERVER_PORT: "8086"
+      DB_HOST: knowledge-db
+      DB_NAME: knowledge_db
+      STORAGE_DIR: /app/knowledge-uploads
+      QDRANT_URL: ${QDRANT_URL:-http://qdrant:6333}
+      EMBEDDING_URL: ${EMBEDDING_URL:-http://embedding-svc:8200}
+      RAG_SERVICE_URL: http://rag-service:8087
+    volumes:
+      - knowledge-uploads:/app/knowledge-uploads
+    depends_on:
+      knowledge-db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # ────────────────────────────────────────────────────────────────────────────
+  # API Gateway
+  # ────────────────────────────────────────────────────────────────────────────
+
+  api-gateway:
+    <<: *go-svc
+    build:
+      context: ./api-gateway
+      dockerfile: Dockerfile
+    ports: ["8000:8000"]
+    environment:
+      SERVER_PORT: "8000"
+      APP_ENV: ${APP_ENV:-development}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set in .env}
+      REDIS_URL: redis://:${REDIS_PASSWORD:-redispass}@redis:6379/0
+      RATE_LIMIT_RPM: ${RATE_LIMIT_RPM:-100}
+      AUTH_SERVICE_URL: http://auth-service:8080
+      CHAMBER_SERVICE_URL: http://chamber-service:8081
+      CASE_SERVICE_URL: http://case-service:8082
+      BILLING_SERVICE_URL: http://billing-service:8083
+      DOCUMENT_SERVICE_URL: http://document-service:8084
+      AI_SERVICE_URL: http://ai-assistant-service:8085
+      KNOWLEDGE_SERVICE_URL: http://knowledge-service:8086
+      RAG_SERVICE_URL: http://rag-service:8087
+      SEARCH_SERVICE_URL: http://search-service:8088
+      OCR_SERVICE_URL: http://ocr-service:8089
+      WORKFLOW_SERVICE_URL: http://workflow-service:8090
+      NOTIFICATION_SERVICE_URL: http://notification-service:8091
+      ANALYTICS_SERVICE_URL: http://analytics-service:8092
+      AUDIT_SERVICE_URL: http://audit-service:8093
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8000/health"]
+      interval: 15s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+    depends_on:
+      auth-service:
+        condition: service_started
+      chamber-service:
+        condition: service_started
+      case-service:
+        condition: service_started
+      billing-service:
+        condition: service_started
+      document-service:
+        condition: service_started
+      ai-assistant-service:
+        condition: service_started
+      knowledge-service:
+        condition: service_started
+      redis:
+        condition: service_healthy
+
+  # ────────────────────────────────────────────────────────────────────────────
+  # Next.js Frontend
+  # ────────────────────────────────────────────────────────────────────────────
+
+  web:
+    <<: *restart
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+        NEXT_PUBLIC_APP_NAME: ${NEXT_PUBLIC_APP_NAME:-LawBox}
+        INTERNAL_API_URL: http://api-gateway:8000
+    ports: ["3000:3000"]
+    environment:
+      NODE_ENV: production
+      INTERNAL_API_URL: http://api-gateway:8000
+    networks: [lawbox]
+    logging: *default-logging
+    depends_on:
+      api-gateway:
+        condition: service_healthy
+
+  # ────────────────────────────────────────────────────────────────────────────
+  # Nginx — single ingress point for the whole stack (port 80)
+  # ────────────────────────────────────────────────────────────────────────────
+
+  nginx:
+    build:
+      context: ./nginx
+      dockerfile: Dockerfile
+    <<: *restart
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+    networks: [lawbox]
+    logging: *default-logging
+    depends_on:
+      - web
+      - api-gateway
+
+# ────────────────────────────────────────────────────────────────────────────
+# Named volumes
+# ────────────────────────────────────────────────────────────────────────────
+
+volumes:
+  auth-db-data:
+  chamber-db-data:
+  case-db-data:
+  billing-db-data:
+  document-db-data:
+  ai-db-data:
+  knowledge-db-data:
+  redis-data:
+  document-uploads:
+  knowledge-uploads:
+
+# ────────────────────────────────────────────────────────────────────────────
+# Networks
+# ────────────────────────────────────────────────────────────────────────────
+
+networks:
+  lawbox:
+    driver: bridge
+    name: lawbox-network

@@ -1,0 +1,54 @@
+IN THE COURT OF {{ upper .court_name }}
+{{ upper .district }} DISTRICT
+
+Case No.: {{ .case_number }} of {{ .year }}
+
+IN THE MATTER OF:
+{{ .accused_name }}
+Son/Daughter of {{ .accused_father_name }}
+Resident of {{ .accused_address }}
+... Accused/Petitioner
+
+PETITION FOR BAIL
+
+Most Respectfully Showeth:
+
+1. That the Petitioner was arrested on {{ .arrest_date }} in connection with Case No. {{ .case_number }}
+   under Sections {{ .sections }} of the {{ .act }}.
+
+2. That the Petitioner is innocent and has been falsely implicated in the said case.
+
+3. That the allegations levelled against the Petitioner are false, baseless and without any
+   foundation in fact or law.
+
+4. That the Petitioner has deep roots in the society, has a fixed place of abode and is not
+   likely to abscond or tamper with the evidence.
+
+5. That the Petitioner is the sole breadwinner of his/her family consisting of {{ .family_members }}
+   members who are solely dependent upon him/her.
+
+6. That the Petitioner has no previous criminal record.
+
+{{ .additional_grounds }}
+
+7. That the Petitioner undertakes to abide by all conditions that may be imposed by this
+   Honourable Court while granting bail.
+
+PRAYER:
+
+It is, therefore, most humbly prayed that this Honourable Court may be pleased to:
+
+(a) Release the Petitioner on bail pending trial;
+(b) Pass such other order(s) as this Honourable Court may deem fit and proper in the
+    circumstances of the case.
+
+And for this act of kindness, the Petitioner shall ever pray.
+
+Date: {{ .date }}
+Place: {{ .place }}
+
+________________________
+{{ .advocate_name }}
+Advocate
+Bar Registration No.: {{ .advocate_bar_no }}
+Counsel for the Petitioner
